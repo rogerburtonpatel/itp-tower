@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+# This file was written by both an AI agent and a human (Roger Burtonpatel).
+# 
+# Be warned: the comments are written by AI.  
+"""
+Tests for the counting functions in collect-data.py.
+
+The cases are in test_counting.v rather than in this file. test_counting.v is real Rocq and
+`rocq compile test_counting.v` succeeds, so no case here is a shape that could not
+occur in the development the paper measures. It is cut into regions, and each
+region collects one family of ways the counting could go wrong.
+
+Every number in the table below was counted by hand from the region it
+describes. test_counting.v writes each line's character count after the line, so a
+character total can be checked by adding that column, and a reader can audit any
+number here by reading the two files. Nothing has to be run.
+
+    ./test_counting.py          run them all, exit non-zero on any failure
+    ./test_counting.py -v       also print each test that passes
+
+No test framework, on purpose. Someone who wants to check the paper's numbers
+should not have to install anything.
+"""
+import importlib.util, os, re, sys, tempfile
+
+# Loading collect-data.py would otherwise leave a __pycache__ beside it, and a
+# stale entry there can hide a change to the script from these tests.
+sys.dont_write_bytecode = True
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "collect-data.py")
+FIXTURE = os.path.join(HERE, "test_counting.v")
+
+spec = importlib.util.spec_from_file_location("collect_data", SCRIPT)
+cd = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cd)
+
+
+# ================================================================= harness
+FAILS, RUN = [], 0
+
+
+def check(what, got, want, where=""):
+    """One comparison. A failing dict reports only the keys that disagree."""
+    global RUN
+    RUN += 1
+    if got == want:
+        if "-v" in sys.argv:
+            print(f"  ok  {what}")
+        return
+    if isinstance(want, dict) and isinstance(got, dict):
+        detail = "\n".join(f"      {k}: hand {want[k]}, script {got.get(k)}"
+                           for k in want if want[k] != got.get(k))
+    else:
+        detail = f"      hand count: {want!r}\n      script:     {got!r}"
+    FAILS.append(f"{what}\n{detail}" + (f"\n{where}" if where else ""))
+
+
+def count(src, wanted=()):
+    """count_file over a string, by way of a temporary .v file."""
+    with tempfile.NamedTemporaryFile("w", suffix=".v", delete=False) as f:
+        f.write(src)
+        path = f.name
+    try:
+        return cd.count_file(path, set(wanted))
+    finally:
+        os.unlink(path)
+
+
+def quoted(text):
+    """A region's own text, for a failure message to print."""
+    return "\n".join("      | " + l for l in text.strip().split("\n"))
+
+
+# ================================================================= fixture
+MARKER = re.compile(r'^\(\* ==== (.+) ==== \*\)$', re.M)
+
+
+def regions(src):
+    """test_counting.v cut at its marker lines. A region keeps its own marker."""
+    at = [(m.start(), m.group(1)) for m in MARKER.finditer(src)]
+    return [(name, src[pos:at[i + 1][0] if i + 1 < len(at) else len(src)])
+            for i, (pos, name) in enumerate(at)]
+
+
+SOURCE = open(FIXTURE, encoding="utf-8").read()
+KEYS = ["code lines", "defs", "proofs", "wrapper defs",
+        "def chars", "proof chars", "wrapper chars"]
+
+# Most regions call none of the names the paper counts one by one, so their
+# five token counts are all zero. The tokens region spells its own out.
+NO_TOKENS = {"change": 0, "tower induction": 0, "icauto": 0,
+             "monauto": 0, "pmonauto": 0}
+
+# ---------------------------------------------------------------------------
+# THE HAND COUNTS
+#
+# One row per region of test_counting.v, in the order the regions appear there.
+#
+#   wanted    the tactics this region's count treats as library wrappers. In
+#             the measurement this is the list in collect-data.py; here it is
+#             written out, because which tactics are wrappers is a choice and
+#             not a fact about the file.
+#   names     every tactic the region defines, in the order it defines them,
+#             spelled the way a caller types it.
+#   commands  top level commands, which is what a period at bracket depth
+#             zero followed by whitespace ends.
+#   counts    the six measures the paper is built from, plus code lines.
+#   tokens    calls of the five names the prose counts one by one.
+# ---------------------------------------------------------------------------
+REGIONS = {
+    "definitions": dict(
+        wanted=[], names=[], commands=10, tokens=NO_TOKENS,
+        counts={"code lines": 10, "defs": 7, "proofs": 0, "wrapper defs": 0,
+                "def chars": 361, "proof chars": 0, "wrapper chars": 0}),
+
+    # Rocq treats Axiom and Parameter as one command under two names, and the
+    # definition list holds Axiom and not Parameter, so the count here is 2.
+    # It is pinned because it is a choice. Excluding the section plumbing is a
+    # choice too, and a load-bearing one, because Parameter alone moved by 25
+    # between paco and the first port.
+    "section plumbing": dict(
+        wanted=[], names=[], commands=8, tokens=NO_TOKENS,
+        counts={"code lines": 8, "defs": 2, "proofs": 0, "wrapper defs": 0,
+                "def chars": 166, "proof chars": 0, "wrapper chars": 0}),
+
+    "proofs": dict(
+        wanted=[], names=[], commands=24, tokens=NO_TOKENS,
+        counts={"code lines": 24, "defs": 0, "proofs": 6, "wrapper defs": 0,
+                "def chars": 154, "proof chars": 136, "wrapper chars": 0}),
+
+    "closers": dict(
+        wanted=[], names=[], commands=14, tokens=NO_TOKENS,
+        counts={"code lines": 14, "defs": 0, "proofs": 4, "wrapper defs": 0,
+                "def chars": 119, "proof chars": 67, "wrapper chars": 0}),
+
+    # Four commands, not six. The two braced blocks and the Qed after them
+    # are one command, because the periods inside the braces are at bracket
+    # depth one and end nothing.
+    "focus braces": dict(
+        wanted=[], names=[], commands=4, tokens=NO_TOKENS,
+        counts={"code lines": 6, "defs": 0, "proofs": 1, "wrapper defs": 0,
+                "def chars": 28, "proof chars": 40, "wrapper chars": 0}),
+
+    # Two lines and six commands. The 46 characters of the first line are
+    # split 25 to the statement and 21 to the proof rather than counted in
+    # both, and all 46 of the second are definition text.
+    "one line": dict(
+        wanted=[], names=[], commands=6, tokens=NO_TOKENS,
+        counts={"code lines": 2, "defs": 2, "proofs": 1, "wrapper defs": 0,
+                "def chars": 71, "proof chars": 21, "wrapper chars": 0}),
+
+    "qualified names": dict(
+        wanted=["say_dot", "deep"], names=["say_dot", "deep"],
+        commands=4, tokens=NO_TOKENS,
+        counts={"code lines": 6, "defs": 2, "proofs": 0, "wrapper defs": 2,
+                "def chars": 71, "proof chars": 0, "wrapper chars": 76}),
+
+    # The three comment lines name change, monauto and tower induction, and
+    # the token counts stay at zero, which is the point of the region.
+    "comments": dict(
+        wanted=["quoted"], names=["quoted"], commands=2, tokens=NO_TOKENS,
+        counts={"code lines": 2, "defs": 1, "proofs": 0, "wrapper defs": 1,
+                "def chars": 28, "proof chars": 0, "wrapper chars": 42}),
+
+    # shout is called shout and not "shout boom". A Tactic Notation is named
+    # by the literal words to the left of its :=, and its body is no part of
+    # the name however many strings the body holds.
+    "wrappers": dict(
+        wanted=["plain", "locally", "attributed", "step in", "shout",
+                "calls_plain"],
+        names=["plain", "locally", "attributed", "step in", "shout",
+               "calls_plain"],
+        commands=6, tokens=NO_TOKENS,
+        counts={"code lines": 6, "defs": 0, "proofs": 0, "wrapper defs": 6,
+                "def chars": 0, "proof chars": 0, "wrapper chars": 201}),
+
+    # change is called once, by uses_change. Neither says_changed nor the
+    # string "changed exchange" is a call of it. tower induction is written
+    # once with an underscore in a definition and once each way in the proof,
+    # which is three. monauto is defined once, called twice inside
+    # calls_monauto and once in the proof, which is four, and the p of
+    # pmonauto_itree keeps that name out of the count.
+    "tokens": dict(
+        wanted=["monauto", "icauto", "pmonauto_itree", "tower_induction",
+                "tower induction", "uses_change", "says_changed",
+                "calls_monauto"],
+        names=["monauto", "icauto", "pmonauto_itree", "tower_induction",
+               "tower induction", "uses_change", "says_changed",
+               "calls_monauto"],
+        commands=14,
+        tokens={"change": 1, "tower induction": 3, "icauto": 1,
+                "monauto": 4, "pmonauto": 1},
+        counts={"code lines": 14, "defs": 0, "proofs": 1, "wrapper defs": 8,
+                "def chars": 24, "proof chars": 50, "wrapper chars": 264}),
+
+    # paco2 and bot2 stand in for the coinduction library. Eight definitions,
+    # no proofs and no wrappers. Which three of them are coinductive is
+    # checked separately below, because that closure runs over a whole corner
+    # rather than a file at a time.
+    "coinductive definitions": dict(
+        wanted=[], names=[], commands=8, tokens=NO_TOKENS,
+        counts={"code lines": 8, "defs": 8, "proofs": 0, "wrapper defs": 0,
+                "def chars": 357, "proof chars": 0, "wrapper chars": 0}),
+}
+
+
+# =========================================================== every region
+found = []
+totals = {}
+for name, text in regions(SOURCE):
+    found.append(name)
+    if name not in REGIONS:
+        continue
+    row = REGIONS[name]
+    got, names = count(text, row["wanted"])
+    for k, v in got.items():
+        totals[k] = totals.get(k, 0) + v
+    check(f"[{name}] counts", {k: got[k] for k in KEYS}, row["counts"],
+          quoted(text))
+    check(f"[{name}] tokens",
+          {t: got[f"token {t}"] for t in cd.TOKENS}, row["tokens"], quoted(text))
+    check(f"[{name}] tactic names", names, row["names"], quoted(text))
+    check(f"[{name}] commands",
+          len(list(cd.commands(cd.strip_comments(text)))), row["commands"],
+          quoted(text))
+
+# A region added to test_counting.v and not to the table would otherwise be counted
+# by nobody.
+check("every region of test_counting.v has a row in the table",
+      found, list(REGIONS))
+
+
+# ======================================================== the whole file
+WANTED = [n for row in REGIONS.values() for n in row["wanted"]]
+whole, whole_names = count(SOURCE, WANTED)
+
+# The regions partition the file, so counting them one at a time and counting
+# the file in one go have to agree. They stop agreeing as soon as a proof runs
+# past its closer, because the proof text then reaches into the next region.
+check("the regions add up to the whole file",
+      {k: totals[k] for k in KEYS}, {k: whole[k] for k in KEYS})
+check("the whole file's token counts add up",
+      {t: totals[f"token {t}"] for t in cd.TOKENS},
+      {t: whole[f"token {t}"] for t in cd.TOKENS})
+check("the whole file's tactic names are the regions' in order",
+      whole_names, [n for row in REGIONS.values() for n in row["names"]])
+check("the whole file has 100 commands",
+      len(list(cd.commands(cd.strip_comments(SOURCE)))), 100)
+
+# Proof text, definition text and wrapper text partition the file. Every
+# character that is not blank and not in a comment is in exactly one of them.
+# The paper adds and subtracts these three columns, so if they ever overlap
+# its totals stop meaning anything.
+CLEAN = cd.strip_comments(SOURCE)
+ALL_CHARS = sum(len(l.strip()) for l in CLEAN.split("\n") if l.strip())
+check("proof, definition and wrapper text are every character",
+      whole["proof chars"] + whole["def chars"] + whole["wrapper chars"],
+      ALL_CHARS)
+check("and that is 2276 characters", ALL_CHARS, 2276)
+
+# size is the other way into the same characters. count_file does its own
+# line walk, but size is what measures the named declarations the paper
+# points at and the tactic implementations it compares, so it is checked
+# against the same file.
+check("size sees the same 100 lines and 2276 characters",
+      cd.size(CLEAN), (100, 2276))
+
+
+# ================================================= what counts as a wrapper
+# Only a wrapper comes out of definition text. A tactic the development wrote
+# for its own reasons is ordinary definition text, so counting the wrappers
+# region with a shorter list moves the other five tactics back into the
+# definition column and moves nothing anywhere else.
+WRAPPERS = dict(regions(SOURCE))["wrappers"]
+one, _ = count(WRAPPERS, ["plain"])
+check("with one wrapper wanted, one wrapper is found", one["wrapper defs"], 1)
+check("and it is plain's 19 characters", one["wrapper chars"], 19)
+check("the other five tactics become definition text", one["def chars"], 182)
+check("which leaves the region's characters where they were",
+      one["def chars"] + one["wrapper chars"], 201)
+
+# Token counts say how often a name is called, not how often it is defined,
+# so the wrapper list has nothing to do with them.
+loose, _ = count(SOURCE, [])
+check("token counts do not depend on the wrapper list",
+      {t: loose[f"token {t}"] for t in cd.TOKENS},
+      {t: whole[f"token {t}"] for t in cd.TOKENS})
+
+
+# ==================================================== independent of layout
+# The measure has to be about what the file says and not about how it is set
+# out, because the ports were reindented as they were written.
+indented = "\n".join("   " + l for l in SOURCE.split("\n"))
+check("indenting every line changes nothing",
+      count(indented, WANTED)[0], whole)
+spaced = "\n\n".join(SOURCE.split("\n"))
+check("doubling the blank lines changes nothing",
+      count(spaced, WANTED)[0], whole)
+check("size ignores indentation too",
+      cd.size(cd.strip_comments(indented)), cd.size(CLEAN))
+
+
+# ======================================================== comments and strings
+check("blanking the comments keeps the file's line numbering",
+      len(CLEAN.split("\n")), len(SOURCE.split("\n")))
+check("the words inside a comment are gone",
+      "An ordinary comment" in CLEAN, False)
+check("a nested comment does not close the outer one early",
+      "closes at the outer marker" in CLEAN, False)
+# A string is not a comment. Rocq sources quote (* in error messages, and if
+# the string in test_counting.v's quoted tactic were read as an unclosed comment the
+# rest of the file would disappear.
+check("a string is not a comment, so its text survives",
+      '"(* not a comment *)"' in CLEAN, True)
+
+# These three are the only cases written out here rather than in test_counting.v.
+# They are about where the characters land, which a count cannot show.
+check("a comment becomes as many spaces as it had characters",
+      cd.strip_comments("a (* x *) b"), "a         b")
+check("a comment spanning a newline keeps the newline",
+      cd.strip_comments("a (* x\ny *) b"), "a     \n     b")
+check("a nested comment closes at the outer marker",
+      cd.strip_comments("a (* (* x *) *) b"), "a               b")
+
+
+# ======================================================= single commands
+# The regions check totals. These check the classification of the one command
+# that each case is about, so a failure says which command moved.
+COMMANDS = [CLEAN[a:b].strip() for a, b in cd.commands(CLEAN)]
+
+
+def only(fragment):
+    """The one command in test_counting.v containing this text."""
+    hits = [c for c in COMMANDS if fragment in c]
+    if len(hits) != 1:
+        sys.exit(f"test_counting.v has {len(hits)} commands containing {fragment!r}, "
+                 "so the tests below cannot name one")
+    return hits[0]
+
+
+check("a qualified name does not end a command",
+      only("Require Import"), "Require Import Stdlib.Init.Nat.")
+check("a Require defines nothing and proves nothing",
+      (cd.defines(only("Require Import")), cd.opens_proof(only("Require Import"))),
+      (False, False))
+check("a Set defines nothing and proves nothing",
+      (cd.defines(only("Set Printing")), cd.opens_proof(only("Set Printing"))),
+      (False, False))
+# Existing is not a Global style modifier. Stripping it leaves `Instance f.`,
+# which has no body and so reads as a proof, and the proof text then runs on
+# to the next Qed and eats the statements in between.
+check("Existing Instance is a definition and opens no proof",
+      (cd.defines(only("Existing Instance")),
+       cd.opens_proof(only("Existing Instance"))),
+      (True, False))
+check("a Definition with a body at the top level is a definition",
+      (cd.defines(only("Definition origin")),
+       cd.opens_proof(only("Definition origin"))),
+      (True, False))
+# with_default's only := is a default argument inside brackets, so the
+# definition is given by tactics and its body is proof text.
+check("a := inside brackets is not the body",
+      cd.opens_proof(only("with_default")), True)
+check("a Goal opens a proof and defines nothing",
+      (cd.opens_proof(only("Goal 2 = 2")), cd.defines(only("Goal 2 = 2"))),
+      (True, False))
+check("an Instance without a body opens a proof",
+      cd.opens_proof(only("Instance small_two")), True)
+check("a Definition is not a tactic",
+      cd.tactic_name(only("Definition origin")), None)
+check("an attribute is stripped before the keyword",
+      cd.tactic_name(only("Ltac attributed")), "attributed")
+check("Local is stripped before the keyword",
+      cd.tactic_name(only("Ltac locally")), "locally")
+check("a Tactic Notation is named by its literal words",
+      cd.tactic_name(only('"step" "in"')), "step in")
+check("a tactic body runs to its own final period",
+      only("Ltac deep").split("\n")[-1].strip(), "unfold Nat.mul.")
+check("the two braced blocks and the Qed after them are one command",
+      len([c for c in COMMANDS if "{ exact I. }" in c]), 1)
+check("an unfinished proof is closed by Admitted",
+      cd.opens_proof(only("closed_by_admitted")), True)
+
+
+# ==================================== which definitions are coinductive
+# This closure runs over a whole checkpoint rather than a file at a time,
+# because a definition's dependencies cross files, so it is exercised through
+# read_defs and coinductive rather than through count_file.
+import shutil
+work = tempfile.mkdtemp()
+try:
+    os.makedirs(os.path.join(work, "theories"))
+    shutil.copy(FIXTURE, os.path.join(work, "theories", "test_counting.v"))
+    found = cd.read_defs(work, ["theories"])
+    picked = cd.coinductive(found, cd.COIND_SEED["PACO"])
+    check("only the definitions built on paco are coinductive",
+          sorted(found[i]["name"] for i in picked),
+          ["wraps_a_wrapper", "wraps_bot", "wraps_paco", "wraps_two_removes"])
+    # Everything the closure must NOT reach, spelled out. paco2 and bot2 are
+    # named after the library and are not coinductive for that reason;
+    # wraps_nothing mentions neither; binds_it says wraps_paco as its own
+    # binder, and a bound name is not a reference.
+    names = {found[i]["name"] for i in picked}
+    for absent in ("paco2", "bot2", "wraps_nothing", "binds_it"):
+        check(f"{absent} is not coinductive", absent in names, False)
+    # The other nine regions define plenty and none of it is coinductive, so
+    # the closure does not leak across a file it has no business in.
+    check("the rest of the fixture is untouched by the closure",
+          len(picked), 4)
+    # NOT covered here: a name resolves in its own file before it resolves
+    # anywhere else. One fixture file cannot show that, and on the real
+    # checkpoints the rule is worth one definition in each direction.
+finally:
+    shutil.rmtree(work, ignore_errors=True)
+
+
+# ================================== which proofs are coinductive
+# Hand counts per line. A header is the statement, a body runs from after it
+# to the Qed. Each side has its own token table, so the same text is counted
+# under both.
+def count_side(src, side):
+    with tempfile.NamedTemporaryFile("w", suffix=".v", delete=False) as f:
+        f.write(src)
+        path = f.name
+    try:
+        listing = []
+        got, _ = cd.count_file(path, set(), side, listing)
+        return got, listing
+    finally:
+        os.unlink(path)
+
+PORTED = """
+Lemma a : P.
+Proof. coinduction c CIH. Qed.
+Lemma b : P.
+Proof. unstep. Qed.
+Instance i : Proper (elem c) f.
+Proof. auto. Qed.
+Lemma d : P.
+Proof. monauto. Qed.
+Lemma e : P.
+Proof. auto. Qed.
+Lemma h : P.
+Proof. by_coinduction CIH. Qed.
+Definition step := 1.
+Lemma f : P.
+Proof. apply step. Qed.
+Lemma g : P.
+Proof. step in H. Qed.
+#[program] Instance j : Q.
+Next Obligation. tower induction. Qed.
+"""
+#   a  entry  12 + 30     b  step   12 + 19     i  chain  31 + 17
+#   d  mono   12 + 20     g  step   12 + 22     j  entry  26 + 38
+#   not: e (no token), h (by_coinduction is not a token), f (`step` here is
+#   the Definition above it, and not `step in`), and j's Next Obligation,
+#   which is j's own proof and not a second one.
+got, listing = count_side(PORTED, "ITREES")
+check("six ported proofs are coinductive", got["coind proofs"], 6)
+check("their headers are 105 characters", got["coind header chars"], 105)
+check("their bodies are 146 characters", got["coind body chars"], 146)
+check("each is listed once, with its tier",
+      [(r["statement"], r["tier"]) for r in listing],
+      [("Lemma a", "entry"), ("Lemma b", "step"), ("Instance i", "chain"),
+       ("Lemma d", "mono"), ("Lemma g", "step"), ("Instance j", "entry")])
+check("the listing adds up to the measure",
+      (sum(r["header chars"] for r in listing),
+       sum(r["body chars"] for r in listing)), (105, 146))
+
+PACOSRC = """
+Lemma a : P.
+Proof. pcofix CIH. Qed.
+Lemma b : P.
+Proof. gclo. Qed.
+Lemma c : monotone2 f.
+Proof. pmonauto. Qed.
+Lemma d : P.
+Proof. step. Qed.
+"""
+#   a  entry  12 + 23     b  helper  12 + 17     c  mono  22 + 21
+#   not: d, since step is not a paco token
+got, listing = count_side(PACOSRC, "PACO")
+check("three paco proofs are coinductive", got["coind proofs"], 3)
+check("with 46 header and 61 body characters",
+      (got["coind header chars"], got["coind body chars"]), (46, 61))
+check("and paco's tiers",
+      [r["tier"] for r in listing], ["entry", "helper", "mono"])
+check("the ported text under paco's table finds nothing",
+      count_side(PORTED, "PACO")[0]["coind proofs"], 0)
+
+
+# ======================================================= library tactic calls
+# A call is a library tactic's name in proof or wrapper text. Not a call: a
+# name in def text (a term), a name being defined (after Ltac, or quoted in a
+# Notation), or a longer identifier that starts or ends with one.
+LIBSRC = """
+Definition sym := symmetric.
+Ltac pclearbot := idtac.
+Tactic Notation "gstep" := idtac.
+Ltac wrap := pclearbot; pfold.
+Lemma a : P.
+Proof. pcofix CIH. pclearbot. pstep_reverse. Qed.
+Lemma b : P.
+Proof. pstep. apply pclearbot_lemma. apply my_pfold. Qed.
+"""
+#   wrap  pclearbot 9 + pfold 5                       2 calls, 14 chars
+#   a     pcofix 6 + pclearbot 9 + pstep_reverse 13   3 calls, 28 chars
+#   b     pstep 5                                     1 call,   5 chars
+#   not: symmetric (def text), pclearbot and gstep where they are defined,
+#   pstep inside pstep_reverse, pclearbot inside pclearbot_lemma, pfold
+#   inside my_pfold
+LIBNAMES = {"pclearbot", "pfold", "pcofix", "pstep", "pstep_reverse",
+            "symmetric", "gstep"}
+with tempfile.NamedTemporaryFile("w", suffix=".v", delete=False) as f:
+    f.write(LIBSRC)
+try:
+    got, _ = cd.count_file(f.name, {"pclearbot", "gstep", "wrap"}, "PACO",
+                           None, LIBNAMES)
+finally:
+    os.unlink(f.name)
+check("six library tactic calls", got["lib calls"], 6)
+check("whose names are 47 characters", got["lib call chars"], 47)
+
+
+# ==================================================================== done
+print(f"\n{RUN - len(FAILS)}/{RUN} passed")
+for f in FAILS:
+    print(f"\nFAIL  {f}")
+sys.exit(1 if FAILS else 0)
