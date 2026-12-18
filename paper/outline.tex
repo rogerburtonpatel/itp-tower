@@ -1,0 +1,66 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+
+\newcommand{\paco}{\texttt{paco}}
+\newcommand{\rc}{\texttt{rocq-coinduction}}
+\newcommand{\newrc}{\texttt{new-rocq-coinduction}}
+\newcommand{\itrees}{ITrees}
+
+\title{Outline: ITP 2027 Tower Paper}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+\subsection{Contributions}
+
+\section{Theoretical Background: Coinduction, Paco, and Tower Induction}
+\subsection{Notation}
+\subsection{Theoretical background}
+\subsection{Side-By-Side of Parameterized Coinduction Versus Tower Induction}
+
+\section{Case Study: Porting Interaction Trees from \paco{} to \rc{}}
+\subsection{Setup}
+\subsection{Measurement design}
+
+\section{Initial Results and Discussion}
+\subsection{Results and Primary Discussion}
+% \subsubsection{Positive Results}
+% \subsubsection{Neutral Results}
+% \subsubsection{Negative Results}
+\subsection{Discoveries and Secondary Discussion}
+% \subsubsection{Bugs and Misleading Error Messages}
+% \subsubsection{Brittle tactics and the OCaml implementation}
+\subsubsection{Consequences}
+
+\section{Implementing the \rc{} Tactic Layer}
+\subsection{Design}
+\subsection{Library-level Results}
+% \subsubsection{Bug Fixes and Improved Error Messages}
+\subsubsection{(Maybe) Building Expressive Tactics}
+\subsubsection{(Maybe) Efficiency?}
+\subsubsection{(Maybe) Interface Design for Intuitive Proof by Coinduction}
+% \subsubsection{Implementation Shrinkage}
+\subsubsection{Testing}
+
+% \section{Validation and Discussion: Re-porting \itrees{} to \newrc{}}
+\subsection{Benefits}
+\subsubsection{Automation}
+\subsubsection{Backwards Compatibility}
+\subsubsection{Limitations}
+
+\section{Related and Future Work}
+
+\section{Conclusion}
+
+\section*{Data-Availability Statement}
+\section*{Acknowledgements}
+
+\appendix
+\section{Appendix}
+\subsection{Further Proof Comparisons}
+\subsection{\paco{}'s commonly-used tactics}
+
+\end{document}
