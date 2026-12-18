@@ -333,3 +333,30 @@ auto/*
 # option is specified. Footnotes are the stored in a file with suffix Notes.bib.
 # Uncomment the next line to have this generated file ignored.
 #*Notes.bib
+
+## Python
+__pycache__/
+*.py[cod]
+
+## Rocq build products
+*.vo
+*.vok
+*.vos
+*.vio
+*.glob
+.*.aux
+.coq-native/
+.lia.cache
+.nia.cache
+.csdp.cache
+Makefile.coq
+Makefile.coq.conf
+RocqMakefile
+RocqMakefile.conf
+.RocqMakefile.d
+_build/
+
+## Editors and OS
+.DS_Store
+.vscode/
+.idea/
