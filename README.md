@@ -6,6 +6,15 @@ Code for paper and artifact submission to ITP 2027 based on the tower library an
 For Damien and Yannick: The repo currently contains the old cpp draft paper and
 data collection scripts. All prose is human-written. 
 
+I'm now writing an outline for ITP based on CPP, RocqPL, and our discussion. 
+
+In tex I prefer to employ separate compilation (as in `old-paper/`), with one
+section per file. This makes both editing and git easier to keep track of for me
+during collaboration. 
+
+You should have full push access to the repo (though git branches are still nice
+:-) )
+
 
 ## AI Use 
 I used an AI agent to build the `tex` compilation pipeline and to extend my data
