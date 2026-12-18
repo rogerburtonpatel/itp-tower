@@ -1,0 +1,22 @@
+% !TEX root = ../main.tex
+% This figure was formatted by an AI assistant (Claude). All prose is human-written.
+\begin{table}[t]
+\begin{tcolorbox}[floatbox]
+\caption{Build time in seconds. \itrees{} is slower when using \newrc{}, which
+itself is faster than \paco{}.}
+\label{tab:buildtime}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+                & \paco{} & \newrc{} \\
+\midrule
+library         & \BUILDTIMELIBPACO{}  & \BUILDTIMELIBNEWRC{}  \\
+\itrees{}       & \BUILDTIMEDEVPACO{}     & \BUILDTIMEDEVNEWRC{}      \\
+\midrule
+both            & \BUILDTIMESTACKPACO{} & \BUILDTIMESTACKNEWRC{} \\
+\bottomrule
+\end{tabular}
+\end{tcolorbox}
+\end{table}

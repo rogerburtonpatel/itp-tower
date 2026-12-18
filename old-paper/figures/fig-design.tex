@@ -1,0 +1,25 @@
+% !TEX root = ../main.tex
+% This figure was formatted by an AI assistant (Claude). All prose is human-written. 
+\begin{figure}[t]
+\begin{tcolorbox}[floatbox]
+\centering
+\small
+\begin{tikzpicture}[>=stealth, every node/.style={font=\small}]
+  \node (paco) at (0,3)   {\code{paco}};
+  \node (ov)   at (0,1.5) {old-verbose};
+  \node (nv)   at (4.6,1.5) {new-verbose};
+  \node (oo)   at (0,0)   {old-optimized};
+  \node (no)   at (4.6,0) {new-optimized};
+  \draw[->] (paco) -- node[right] {\Port{}} (ov);
+  \draw[->] (ov) -- node[above] {\Refactor{}} (nv);
+  \draw[->] (ov) -- node[left] {\Optimize{}} (oo);
+  \draw[->] (nv) -- node[right] {\Optimize{}} (no);
+  \draw[->] (oo) -- node[below] {\Refactor{}} (no);
+\end{tikzpicture}
+\caption{The measurement design for the second case study. \Port{} is the first
+port, carrying all the original improvements. \Refactor{} ports a development
+onto the rewritten library. \Optimize{} are all optimizations orthogonal to the
+\rc{} refactor. In our data collection, we test to ensure the diagram commutes.}
+\label{fig:design}
+\end{tcolorbox}
+\end{figure}

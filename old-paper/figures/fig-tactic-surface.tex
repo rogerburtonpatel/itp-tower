@@ -1,0 +1,38 @@
+% !TEX root = ../main.tex
+% This figure was formatted by an AI assistant (Claude). All prose is human-written.
+\begin{figure}[t]
+\begin{tcolorbox}[floatbox]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.78\columnwidth, height=5.2cm,
+    ybar, bar width=30pt, bar shift=0pt,
+    xmin=-0.62, xmax=1.62, ymin=0,
+    xtick={0,1},
+    xticklabels={\texttt{paco}, old-verbose},
+    xticklabel style={font=\scriptsize, color=axisink, anchor=north},
+    yticklabel style={font=\scriptsize, color=axisink,
+      /pgf/number format/1000 sep={\,}},
+    ylabel={characters of \Ltac{}},
+    ylabel style={font=\scriptsize, color=axisink},
+    scaled y ticks=false,
+    ymajorgrids, grid style={gridink, line width=0.4pt},
+    axis line style={axisink, line width=0.4pt},
+    tick style={axisink, major tick length=2pt},
+    axis x line*=bottom, axis y line*=left,
+    nodes near coords,
+    nodes near coords style={font=\scriptsize, color=axisink,
+      /pgf/number format/1000 sep={\,}},
+    enlarge y limits={upper, value=0.20},
+  ]
+  \addplot[draw=none, fill=cpPaco] table [col sep=comma, x=idx, y=tactic_chars,
+      restrict expr to domain={\thisrow{idx}}{0:0}] {data/tactic-surface-initial.csv};
+  \addplot[draw=none, fill=cpOld] table [col sep=comma, x=idx, y=tactic_chars,
+      restrict expr to domain={\thisrow{idx}}{1:1}] {data/tactic-surface-initial.csv};
+\end{axis}
+\end{tikzpicture}
+\caption{Tactic size, in characters of \Ltac{}, before and after the first port.
+It rose by \TACTICTEXTPORTMAG{}.}
+\label{fig:tactic-surface}
+\end{tcolorbox}
+\end{figure}
